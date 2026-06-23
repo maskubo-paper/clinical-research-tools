@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Table1 Generator (R / tableone)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,"Hiragino Sans",sans-serif;font-size:14px;background:#f0f2f5;color:#1a1a1a;padding:20px}
+h1{font-size:20px;font-weight:700}
+.card{background:white;border-radius:8px;padding:20px 24px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#999;margin-bottom:14px}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.upload-zone{border:2px dashed #ccc;border-radius:8px;padding:36px 20px;text-align:center;cursor:pointer;color:#888;transition:.2s}
+.upload-zone:hover,.upload-zone.over{border-color:#4a7fd4;color:#4a7fd4;background:#f0f5ff}
+#status{margin-top:10px;font-size:12px;color:#888}
+.vtable{width:100%;border-collapse:collapse}
+.vtable th{padding:8px 12px;background:#f8f8f8;text-align:left;font-size:12px;font-weight:600;color:#666;border-bottom:2px solid #eee}
+.vtable td{padding:6px 12px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+.vtable tr.excl{opacity:.4}
+select,input[type=text],textarea{padding:3px 7px;border:1px solid #ddd;border-radius:4px;font-size:13px;background:white;font-family:inherit}
+select:focus,input:focus,textarea:focus{outline:none;border-color:#4a7fd4}
+.btn{display:inline-block;padding:8px 18px;border:none;border-radius:6px;cursor:pointer;font-size:14px;font-weight:600;transition:.15s}
+.btn-blue{background:#4a7fd4;color:white}.btn-blue:hover{background:#3a6fc4}
+.btn-blue:disabled{background:#9bb6e0;cursor:not-allowed}
+.btn-green{background:#38a169;color:white}.btn-green:hover{background:#2f8f59}
+.btn-gray{background:#eee;color:#444}.btn-gray:hover{background:#ddd}
+.radio-row{display:flex;gap:16px;flex-wrap:wrap}
+.radio-row label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px}
+.opt-grid{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:20px}
+.opt-block label.hd{font-weight:600;display:block;margin-bottom:6px;font-size:13px}
+.gorder-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gorder-row .pos{font-size:11px;color:#999}
+.preview-wrap{overflow-x:auto}
+#preview{user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none}
+table.prev{border-collapse:collapse;font-size:13px;min-width:580px}
+table.prev thead tr{background:#2c3e6d;color:white}
+table.prev th{padding:9px 14px;text-align:center;font-weight:600;white-space:nowrap}
+table.prev th:first-child{text-align:left;min-width:200px}
+table.prev td{padding:5px 14px;border-bottom:1px solid #eee;white-space:nowrap}
+table.prev td:not(:first-child){text-align:center}
+table.prev tr.ind td:first-child{padding-left:28px;color:#555}
+.hidden{display:none}
+.fnote{margin-top:14px}
+.fnote textarea{width:100%;min-height:64px;font-size:12px;line-height:1.5}
+.fnote .lbl{font-weight:600;font-size:13px;margin-bottom:4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fnote .hint{font-weight:400;font-size:11px;color:#999}
+.vname-input{width:100%;min-width:120px;font-weight:500}
+#engine{font-size:12px;padding:8px 12px;border-radius:6px;margin-bottom:14px}
+#engine.loading{background:#fff7e6;color:#a9711a;border:1px solid #ffe0a3}
+#engine.ready{background:#e8f7ee;color:#2f8f59;border:1px solid #b6e6c8}
+#engine.err{background:#fdeaea;color:#c0392b;border:1px solid #f3bcbc}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #d9a441;border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="topbar">
+    <div>
+      <h1>Table1 Generator <span style="font-size:13px;color:#38a169;font-weight:600">· R / tableone engine</span></h1>
+      <p style="color:#888;font-size:13px;margin-top:4px">All statistics are computed by real R (WebAssembly) using the <b>tableone</b> package — so an "analyzed in R" citation is accurate.</p>
+    </div>
+    <div>
+      <select id="lang" onchange="setLang(this.value)">
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div id="engine" class="loading"><span class="spin"></span><span id="engineMsg">Starting R engine… (first load downloads the R runtime, please wait)</span></div>
+
+<!-- Step 1 -->
+<div class="card" id="s1">
+  <div class="card-title" data-i18n="step1">Step 1 — Upload Excel / CSV</div>
+  <div class="upload-zone" id="dz">
+    <div style="font-size:36px">📂</div>
+    <div style="font-size:15px;font-weight:600;margin-top:8px" data-i18n="dropHere">Click or drag &amp; drop your .xlsx / .csv file</div>
+    <div style="font-size:12px;margin-top:4px" data-i18n="firstRow">First row must be column headers</div>
+    <input type="file" id="fin" accept=".xlsx,.xls,.csv" style="display:none">
+  </div>
+  <div id="status"></div>
+</div>
+
+<!-- Step 2 -->
+<div class="card hidden" id="s2">
+  <div class="card-title" data-i18n="step2">Step 2 — Configure</div>
+  <div class="opt-grid">
+    <div class="opt-block">
+      <label class="hd" data-i18n="groupVar">Group variable</label>
+      <select id="gvar" style="min-width:160px" onchange="fillGroupOrder()"></select>
+      <div style="font-size:12px;color:#888;margin-top:3px" data-i18n="twoVals">2 or more unique values</div>
+    </div>
+    <div class="opt-block">
+      <label class="hd" data-i18n="grpOrder">Column order of groups</label>
+      <div class="gorder-row" id="gorder"></div>
+    </div>
+    <div class="opt-block">
+      <label class="hd" data-i18n="stats">Statistics</label>
+      <div class="radio-row">
+        <label><input type="radio" name="stat" value="pval" checked> <span data-i18n="pOnly">p-value</span></label>
+        <label><input type="radio" name="stat" value="smd"> SMD</label>
+        <label><input type="radio" name="stat" value="both"> <span data-i18n="both">Both</span></label>
+      </div>
+    </div>
+  </div>
+  <div class="opt-grid">
+    <div class="opt-block">
+      <label class="hd" data-i18n="contVar">Continuous variables</label>
+      <div class="radio-row">
+        <label><input type="radio" name="cstat" value="iqr" checked> <span data-i18n="optMed">Median (IQR) — nonparametric</span></label>
+        <label><input type="radio" name="cstat" value="sd"> <span data-i18n="optMean">Mean (SD) — parametric</span></label>
+      </div>
+      <div style="font-size:11px;color:#999;margin-top:3px" data-i18n="contHint">Median(IQR) → Mann-Whitney/Kruskal-Wallis; Mean(SD) → t-test/ANOVA</div>
+    </div>
+    <div class="opt-block">
+      <label class="hd" data-i18n="missLbl">Missing values</label>
+      <div class="radio-row">
+        <label><input type="checkbox" id="showMissing" checked> <span data-i18n="showMiss">Show Missing column</span></label>
+      </div>
+    </div>
+    <div class="opt-block">
+      <label class="hd" data-i18n="decCont">Decimals — continuous</label>
+      <select id="contDigits"><option>0</option><option selected>1</option><option>2</option></select>
+    </div>
+    <div class="opt-block">
+      <label class="hd" data-i18n="decPct">Decimals — (%)</label>
+      <select id="catDigits"><option>0</option><option selected>1</option><option>2</option></select>
+    </div>
+    <div class="opt-block">
+      <label class="hd" data-i18n="decP">Decimals — p / SMD</label>
+      <select id="pDigits"><option>2</option><option selected>3</option></select>
+    </div>
+  </div>
+
+  <div style="font-weight:600;margin-bottom:8px" data-i18n="vars">Variables</div>
+  <table class="vtable">
+    <thead>
+      <tr>
+        <th style="width:36px"><input type="checkbox" id="chkAll" checked onchange="toggleAll(this.checked)"></th>
+        <th data-i18n="varCol">Variable (editable)</th>
+        <th style="width:160px" data-i18n="typeCol">Type</th>
+      </tr>
+    </thead>
+    <tbody id="vtb"></tbody>
+  </table>
+
+  <div style="margin-top:20px">
+    <button class="btn btn-blue" id="genBtn" onclick="buildTable()" data-i18n="genBtn">Generate Table1 (in R) →</button>
+  </div>
+</div>
+
+<!-- Step 3 -->
+<div class="card hidden" id="s3">
+  <div class="card-title" data-i18n="step3">Step 3 — Preview &amp; Download</div>
+  <div class="preview-wrap" id="preview"></div>
+  <div class="fnote">
+    <div class="lbl"><span data-i18n="fnLbl">Footnote (abbreviations)</span><span class="hint" data-i18n="fnHint">Auto-generated — edit before download.</span></div>
+    <textarea id="fntext"></textarea>
+  </div>
+  <div class="fnote">
+    <div class="lbl"><span data-i18n="mtLbl">Methods draft (Statistical analysis)</span><span class="hint" data-i18n="mtHint">Copy &amp; paste into your manuscript. Edit as needed.</span></div>
+    <textarea id="mttext" style="min-height:110px"></textarea>
+  </div>
+  <div style="margin-top:16px;display:flex;gap:10px">
+    <button class="btn btn-green" onclick="startCheckout()" data-i18n="dlBtn">⬇ Download Excel (¥300)</button>
+    <button class="btn btn-gray" onclick="document.getElementById('s3').classList.add('hidden')" data-i18n="editBtn">← Edit</button>
+  </div>
+</div>
+
+<!-- WebR loader (module) -->
+<script type="module">
+import { WebR } from 'https://webr.r-wasm.org/latest/webr.mjs';
+const emsg = document.getElementById('engineMsg');
+const ebox = document.getElementById('engine');
+window.__rVersion = 'R';
+window.__webrReady = (async () => {
+  try {
+    if (location.protocol === 'file:') {
+      throw new Error('This page is opened from a local file (file://). WebR needs to be served over http(s). Run a local server (e.g. "python3 -m http.server" in this folder) and open via http://localhost, or host the page online.');
+    }
+    const webR = new WebR({ baseUrl: 'https://webr.r-wasm.org/latest/' });
+    await webR.init();
+    emsg.textContent = 'R is running. Installing tableone package…';
+    window.__rVersion = (await webR.evalRString('R.version.string'));
+    try {
+      await webR.installPackages(['tableone']);
+      window.__tableone = true;
+    } catch (e) {
+      window.__tableone = false;
+      throw new Error('tableone package could not be installed: ' + e.message);
+    }
+    window.webR = webR;
+    ebox.className = 'ready';
+    emsg.textContent = '✓ R engine ready — ' + window.__rVersion + ' with the tableone package. Statistics will be computed in R.';
+    const b = document.getElementById('genBtn'); if (b) b.disabled = false;
+    return webR;
+  } catch (err) {
+    ebox.className = 'err';
+    emsg.textContent = '✗ Failed to start R engine: ' + err.message + ' — check your internet connection and reload.';
+    throw err;
+  }
+})();
+</script>
+
+<script>
+let rows=[], cols=[], cfg={};
+
+const I18N={
+en:{step1:'Step 1 — Upload Excel / CSV',dropHere:'Click or drag & drop your .xlsx / .csv file',firstRow:'First row must be column headers',
+ step2:'Step 2 — Configure',groupVar:'Group variable',twoVals:'2 or more unique values',
+ grpOrder:'Column order of groups',stats:'Statistics',pOnly:'p-value',both:'Both',contVar:'Continuous variables',
+ optMed:'Median (IQR) — nonparametric',optMean:'Mean (SD) — parametric',
+ contHint:'Median(IQR) → Mann-Whitney/Kruskal-Wallis; Mean(SD) → t-test/ANOVA',
+ missLbl:'Missing values',showMiss:'Show Missing column',
+ decCont:'Decimals — continuous',decPct:'Decimals — (%)',decP:'Decimals — p / SMD',
+ vars:'Variables',varCol:'Variable (editable)',typeCol:'Type',cont:'Continuous',cat:'Categorical',
+ genBtn:'Generate Table1 (in R) →',step3:'Step 3 — Preview & Download',
+ fnLbl:'Footnote (abbreviations)',fnHint:'Auto-generated — edit before download.',
+ mtLbl:'Methods draft (Statistical analysis)',mtHint:'Copy & paste into your manuscript. Edit as needed.',
+ dlBtn:'⬇ Download Excel',editBtn:'← Edit',
+ loaded:(r,c)=>`Loaded: ${r} rows × ${c} columns`,noData:'No data found.',readErr:'Error reading file: ',
+ running:'Computing in R…',needTwo:g=>`"${g}" must have at least 2 unique values.`},
+ja:{step1:'ステップ1 — Excel / CSV をアップロード',dropHere:'クリックまたは .xlsx / .csv ファイルをドラッグ＆ドロップ',firstRow:'1行目は列名（ヘッダー）にしてください',
+ step2:'ステップ2 — 設定',groupVar:'群分け変数',twoVals:'値が2種類以上の変数を選んでください',
+ grpOrder:'群の表示順',stats:'検定統計量',pOnly:'p値',both:'両方',contVar:'連続変数の表示',
+ optMed:'中央値（IQR）— ノンパラメトリック',optMean:'平均（SD）— パラメトリック',
+ contHint:'中央値(IQR) → Mann-Whitney/Kruskal-Wallis；平均(SD) → t検定/ANOVA',
+ missLbl:'欠測値',showMiss:'Missing列を表示',
+ decCont:'小数点以下の桁数 — 連続変数',decPct:'小数点以下の桁数 — (%)',decP:'小数点以下の桁数 — p / SMD',
+ vars:'変数一覧',varCol:'変数名（編集可）',typeCol:'タイプ',cont:'連続変数',cat:'カテゴリー変数',
+ genBtn:'Table1をRで作成 →',step3:'ステップ3 — プレビューとダウンロード',
+ fnLbl:'脚注（略語リスト）',fnHint:'自動生成されます。ダウンロード前に編集できます。',
+ mtLbl:'Methodsドラフト（Statistical analysis）',mtHint:'論文にそのままコピペできます。必要に応じて編集してください。',
+ dlBtn:'⬇ Excelでダウンロード',editBtn:'← 設定に戻る',
+ loaded:(r,c)=>`読み込み完了：${r}行 × ${c}列`,noData:'データが見つかりません。',readErr:'読み込みエラー：',
+ running:'Rで計算中…',needTwo:g=>`「${g}」の値は2種類以上必要です。`}
+};
+let L=I18N.en;
+function setLang(lg){
+  L=I18N[lg];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.getAttribute('data-i18n');if(typeof L[k]==='string')el.textContent=L[k]});
+  if(cols.length)renderCfg();
+}
+
+// ---------- abbreviation dictionary ----------
+const ABBR_DEF={IQR:'interquartile range',SD:'standard deviation',SMD:'standardized mean difference'};
+const CLIN_ABBR={
+  BMI:'body mass index',BSA:'body surface area',BP:'blood pressure',SBP:'systolic blood pressure',DBP:'diastolic blood pressure',
+  HR:'heart rate',HT:'hypertension',DM:'diabetes mellitus',T2DM:'type 2 diabetes mellitus',
+  CKD:'chronic kidney disease',ESRD:'end-stage renal disease',CAD:'coronary artery disease',CVD:'cardiovascular disease',
+  CHF:'congestive heart failure',HF:'heart failure',MI:'myocardial infarction',AMI:'acute myocardial infarction',
+  AF:'atrial fibrillation',PAD:'peripheral arterial disease',PVD:'peripheral vascular disease',
+  COPD:'chronic obstructive pulmonary disease',CABG:'coronary artery bypass grafting',PCI:'percutaneous coronary intervention',
+  TIA:'transient ischemic attack',DVT:'deep vein thrombosis',PE:'pulmonary embolism',VTE:'venous thromboembolism',
+  DAPT:'dual antiplatelet therapy',TAPT:'triple antiplatelet therapy',ASA:'aspirin',NSAID:'non-steroidal anti-inflammatory drug',
+  ACEI:'angiotensin-converting enzyme inhibitor',ARB:'angiotensin receptor blocker',CCB:'calcium channel blocker',
+  PPI:'proton pump inhibitor',OAC:'oral anticoagulant',DOAC:'direct oral anticoagulant',
+  eGFR:'estimated glomerular filtration rate',GFR:'glomerular filtration rate',Cr:'creatinine',Hb:'hemoglobin',HbA1c:'glycated hemoglobin',
+  WBC:'white blood cell count',PLT:'platelet count',CRP:'C-reactive protein',LDL:'low-density lipoprotein',HDL:'high-density lipoprotein',
+  TG:'triglycerides',ALT:'alanine aminotransferase',AST:'aspartate aminotransferase',
+  ECOG:'Eastern Cooperative Oncology Group',NYHA:'New York Heart Association',LVEF:'left ventricular ejection fraction',
+  ICU:'intensive care unit',LOS:'length of stay',PS:'propensity score',IPTW:'inverse probability of treatment weighting'
+};
+function lookupAbbr(lbl){
+  if(CLIN_ABBR[lbl])return CLIN_ABBR[lbl];
+  const hit=Object.keys(CLIN_ABBR).find(k=>k.toLowerCase()===lbl.toLowerCase());
+  return hit?CLIN_ABBR[hit]:'';
+}
+
+// ---------- upload ----------
+const dz=document.getElementById('dz');
+dz.addEventListener('click',()=>document.getElementById('fin').click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])});
+document.getElementById('fin').addEventListener('change',e=>{if(e.target.files[0])load(e.target.files[0])});
+
+function load(file){
+  const fr=new FileReader();
+  fr.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+      if(!rows.length){st(L.noData);return}
+      cols=Object.keys(rows[0]);
+      st(L.loaded(rows.length,cols.length));
+      initCfg();
+      document.getElementById('s2').classList.remove('hidden');
+    }catch(err){st(L.readErr+err.message)}
+  };
+  fr.readAsArrayBuffer(file);
+}
+function st(m){document.getElementById('status').textContent=m}
+
+function initCfg(){
+  const gv=document.getElementById('gvar');
+  gv.innerHTML=cols.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  cfg={};
+  cols.forEach(c=>{
+    const vals=rows.map(r=>r[c]).filter(v=>v!==''&&v!=null);
+    const uniq=[...new Set(vals.map(String))];
+    const nums=vals.filter(v=>!isNaN(parseFloat(v))&&isFinite(Number(v)));
+    const allNum=nums.length===vals.length&&vals.length>0;
+    cfg[c]={include:true,label:c,type:allNum&&uniq.length>5?'cont':'cat'};
+  });
+  fillGroupOrder();
+  renderCfg();
+}
+
+function groupVals(){
+  const gv=document.getElementById('gvar').value;
+  return [...new Set(rows.map(r=>String(r[gv])).filter(v=>v!==''))].sort((a,b)=>isNaN(a-b)?a.localeCompare(b):a-b);
+}
+function fillGroupOrder(){
+  const uniq=groupVals();
+  const box=document.getElementById('gorder');
+  box.innerHTML='';
+  if(uniq.length<2||uniq.length>8){
+    box.innerHTML=`<span style="font-size:12px;color:#999">${uniq.length<2?'—':'(>8 groups: default order)'}</span>`;
+    return;
+  }
+  let def=[...uniq];
+  if(uniq.length===2&&uniq.includes('0')&&uniq.includes('1'))def=['1','0'];
+  def.forEach((v,i)=>{
+    const w=document.createElement('span');
+    w.innerHTML=`<span class="pos">${i+1}:</span> `;
+    const s=document.createElement('select');
+    s.className='gord';
+    s.innerHTML=uniq.map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join('');
+    s.value=v;
+    w.appendChild(s);
+    box.appendChild(w);
+  });
+}
+function groupOrder(){
+  const uniq=groupVals();
+  const sels=[...document.querySelectorAll('.gord')];
+  if(!sels.length)return uniq;
+  const seen=new Set(),ord=[];
+  sels.forEach(s=>{if(!seen.has(s.value)){ord.push(s.value);seen.add(s.value)}});
+  uniq.forEach(u=>{if(!seen.has(u)){ord.push(u);seen.add(u)}});
+  return ord;
+}
+
+function toggleAll(on){cols.forEach(c=>{cfg[c].include=on});renderCfg()}
+function renderCfg(){
+  const tb=document.getElementById('vtb');
+  tb.innerHTML='';
+  cols.forEach(c=>{
+    const v=cfg[c];
+    const tr=document.createElement('tr');
+    if(!v.include)tr.classList.add('excl');
+    const t0=document.createElement('td');
+    const chk=document.createElement('input');chk.type='checkbox';chk.checked=v.include;
+    chk.addEventListener('change',()=>{v.include=chk.checked;renderCfg()});
+    t0.appendChild(chk);
+    const t1=document.createElement('td');
+    const nameIn=document.createElement('input');
+    nameIn.type='text';nameIn.className='vname-input';nameIn.value=v.label;nameIn.title=c;
+    nameIn.addEventListener('change',()=>{v.label=nameIn.value.trim()||c});
+    t1.appendChild(nameIn);
+    const t2=document.createElement('td');
+    const sel=document.createElement('select');
+    sel.innerHTML=`<option value="cont">${L.cont}</option><option value="cat">${L.cat}</option>`;
+    sel.value=v.type;
+    sel.addEventListener('change',()=>{v.type=sel.value});
+    t2.appendChild(sel);
+    tr.append(t0,t1,t2);
+    tb.appendChild(tr);
+  });
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function csvCell(v){v=(v==null?'':String(v));return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+
+let lastTable=null; // {hdr:[], rows:[[...]], groupOrder, sm}
+
+// ---------- build (in R) ----------
+async function buildTable(){
+  const btn=document.getElementById('genBtn');
+  const gv=document.getElementById('gvar').value;
+  const ord=groupOrder();
+  if(ord.length<2){alert(L.needTwo(gv));return}
+  const sm=document.querySelector('input[name="stat"]:checked').value;
+  const cs=document.querySelector('input[name="cstat"]:checked').value;
+  const showMissing=document.getElementById('showMissing').checked;
+  const contDigits=+document.getElementById('contDigits').value;
+  const catDigits=+document.getElementById('catDigits').value;
+  const pDigits=+document.getElementById('pDigits').value;
+
+  const inc=cols.filter(c=>c!==gv&&cfg[c]?.include);
+  const factorVars=inc.filter(c=>cfg[c].type==='cat');
+  const contVars=inc.filter(c=>cfg[c].type==='cont');
+  const nonnormal=cs==='iqr'?contVars:[];
+
+  // build CSV with original header names (group + included vars)
+  const useCols=[gv,...inc];
+  const csvLines=[useCols.map(csvCell).join(',')];
+  rows.forEach(r=>{csvLines.push(useCols.map(c=>csvCell(r[c])).join(','))});
+  const csv=csvLines.join('\n');
+
+  btn.disabled=true; const orig=btn.textContent; btn.textContent=L.running;
+  try{
+    const webR=await window.__webrReady;
+    const g=webR.objs.globalEnv;
+    await g.bind('csvtext',csv);
+    await g.bind('varNames',inc);
+    await g.bind('factorVars',factorVars);
+    await g.bind('nonnormalVars',nonnormal);
+    await g.bind('strataName',gv);
+    await g.bind('strataLevels',ord);
+    await g.bind('doTest',sm!=='smd');
+    await g.bind('doSMD',sm!=='pval');
+    await g.bind('showMissing',showMissing);
+    await g.bind('contDigits',contDigits);
+    await g.bind('catDigits',catDigits);
+    await g.bind('pDigits',pDigits);
+
+    const rcode=String.raw`
+      suppressMessages(library(tableone))
+      varNames <- as.character(varNames); factorVars <- as.character(factorVars)
+      nonnormalVars <- as.character(nonnormalVars); strataLevels <- as.character(strataLevels)
+      df <- read.csv(text=csvtext, check.names=FALSE, stringsAsFactors=FALSE,
+                     na.strings=c("NA","",NA), colClasses="character")
+      # coerce continuous vars to numeric
+      contVars <- setdiff(varNames, factorVars)
+      for(v in contVars) df[[v]] <- suppressWarnings(as.numeric(df[[v]]))
+      for(v in factorVars) df[[v]] <- factor(df[[v]])
+      df <- df[df[[strataName]] %in% strataLevels, , drop=FALSE]
+      df[[strataName]] <- factor(df[[strataName]], levels=strataLevels)
+      # auto-detect variables needing Fisher's exact (any expected cell < 5)
+      exactVars <- character(0)
+      for(v in factorVars){
+        tb <- table(df[[v]], df[[strataName]])
+        if(nrow(tb)>=2 && ncol(tb)>=2){
+          e <- outer(rowSums(tb), colSums(tb))/sum(tb)
+          if(any(e<5)) exactVars <- c(exactVars, v)
+        }
+      }
+      tab <- CreateTableOne(vars=varNames, strata=strataName, factorVars=factorVars,
+                            data=df, test=doTest, addOverall=TRUE)
+      mat <- print(tab, nonnormal=nonnormalVars, smd=doSMD, exact=exactVars,
+                   missing=showMissing, contDigits=contDigits, catDigits=catDigits,
+                   pDigits=pDigits, showAllLevels=FALSE, printToggle=FALSE,
+                   quote=FALSE, noSpaces=FALSE, explain=TRUE, dropEqual=FALSE)
+      rn <- rownames(mat); cn <- colnames(mat)
+      enc <- function(x) gsub("\n"," ", x)
+      lines <- paste(c("Variable", enc(cn)), collapse="\t")
+      for(i in seq_len(nrow(mat))) lines <- c(lines, paste(c(enc(rn[i]), enc(mat[i,])), collapse="\t"))
+      meta <- paste0("##EXACT##", paste(exactVars, collapse="|"), "##NONNORM##",
+                     length(nonnormalVars)>0, "##VER##", R.version.string)
+      paste(c(meta, lines), collapse="\n")
+    `;
+    const out=await webR.evalRString(rcode);
+    renderResult(out, {sm,cs,showMissing});
+    document.getElementById('s3').classList.remove('hidden');
+    document.getElementById('s3').scrollIntoView({behavior:'smooth'});
+  }catch(err){
+    console.error(err);
+    alert('R computation error:\n'+(err&&err.message?err.message:err));
+  }finally{
+    btn.disabled=false; btn.textContent=orig;
+  }
+}
+
+function renderResult(out, opt){
+  const parts=out.split('\n');
+  const meta=parts[0];
+  let usedFisher=false;
+  if(meta.startsWith('##EXACT##')){
+    const m=/##EXACT##(.*?)##NONNORM##/.exec(meta);
+    usedFisher = !!(m && m[1].length);
+    parts.shift();
+  }
+  const tsv=parts.map(l=>l.split('\t'));
+  const hdr=tsv[0];
+  const body=tsv.slice(1);
+  lastTable={hdr,body,opt,usedFisher};
+
+  // preview
+  let h='<table class="prev"><thead><tr>';
+  hdr.forEach((c,i)=>{h+=`<th>${esc(c)}</th>`});
+  h+='</tr></thead><tbody>';
+  body.forEach(r=>{
+    // indented level rows: rowname starts with spaces
+    const indented=/^\s{2,}/.test(r[0]) || (r[0].startsWith('   '));
+    h+=`<tr class="${indented?'ind':''}">`;
+    r.forEach((c,i)=>{h+=`<td>${esc(c.trim())}</td>`});
+    h+='</tr>';
+  });
+  h+='</tbody></table>';
+  document.getElementById('preview').innerHTML=h;
+
+  buildFootnote(opt, usedFisher);
+  buildMethods(opt, usedFisher);
+}
+
+function buildFootnote(opt, usedFisher){
+  const parts=[];
+  parts.push('IQR = interquartile range');
+  if(opt.sm!=='pval')parts.push('SMD = standardized mean difference');
+  const inc=cols.filter(c=>c!==document.getElementById('gvar').value&&cfg[c]?.include);
+  inc.forEach(c=>{
+    const lbl=cfg[c].label||c;
+    if(/^[A-Za-z][A-Za-z0-9_-]*$/.test(lbl)&&/[A-Z]/.test(lbl)&&!ABBR_DEF[lbl]){
+      const def=lookupAbbr(lbl);
+      if(def)parts.push(`${lbl} = ${def}`);
+      else if(/^[A-Z][A-Z0-9_-]+$/.test(lbl))parts.push(`${lbl} = `);
+    }
+  });
+  let txt='Abbreviations: '+parts.join('; ')+'.';
+  if(opt.sm!=='smd'){
+    const ctest=opt.cs==='iqr'?'nonparametric tests (Mann-Whitney U or Kruskal-Wallis test)':'parametric tests (t-test or one-way ANOVA)';
+    txt+=`\nContinuous variables were compared using ${ctest}; categorical variables were compared using the chi-square test${usedFisher?" or Fisher's exact test (when expected cell counts were <5)":""}.`;
+  }
+  document.getElementById('fntext').value=txt;
+}
+function buildMethods(opt, usedFisher){
+  const ver=(window.__rVersion||'R').replace(/\s*\(\d{4}-\d{2}-\d{2}\)\s*$/,'');
+  const desc=opt.cs==='iqr'?'medians (interquartile ranges)':'means (standard deviations)';
+  const contTest=opt.cs==='iqr'?'nonparametric tests (the Mann-Whitney U test for two groups or the Kruskal-Wallis test for more than two groups)':'parametric tests (the t-test for two groups or one-way analysis of variance for more than two groups)';
+  let t='Statistical analysis\n';
+  t+=`Continuous variables are presented as ${desc}, and categorical variables as numbers (percentages). `;
+  if(opt.sm!=='smd'){
+    t+=`Continuous variables were compared using ${contTest}, and categorical variables using the chi-square test${usedFisher?", or Fisher's exact test when any expected cell count was less than 5":""}. `;
+  }
+  if(opt.sm!=='pval'){
+    t+='Standardized mean differences (SMDs) were calculated to assess between-group balance, with an absolute SMD greater than 0.1 considered to indicate imbalance. ';
+  }
+  if(opt.sm!=='smd'){
+    t+='All tests were two-sided, and a P value of less than 0.05 was considered statistically significant. ';
+  }
+  t+=`All analyses were performed using ${ver} (R Foundation for Statistical Computing, Vienna, Austria) with the tableone package.`;
+  document.getElementById('mttext').value=t;
+}
+
+// ---------- download (paid) ----------
+// Build the Excel file from a saved table object (data never leaves the browser).
+function writeExcelFile(tbl, footnote, methods){
+  const data=[tbl.hdr.slice()];
+  tbl.body.forEach(r=>data.push(r.map(c=>c)));
+  if(footnote && footnote.trim()){data.push([]);footnote.trim().split('\n').forEach(l=>data.push([l]))}
+  if(methods && methods.trim()){data.push([]);methods.trim().split('\n').forEach(l=>data.push([l]))}
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=[{wch:32},...tbl.hdr.slice(1).map(()=>({wch:16}))];
+  XLSX.utils.book_append_sheet(wb,ws,'Table1');
+  XLSX.writeFile(wb,'Table1.xlsx');
+}
+
+// Step 1: user clicks Download → save table locally, open Stripe Checkout.
+async function startCheckout(){
+  if(!lastTable){alert('Please generate the table first.');return}
+  // Persist the computed table in the browser only (NOT sent to any server).
+  localStorage.setItem('pendingDownload', JSON.stringify({
+    table:lastTable,
+    footnote:document.getElementById('fntext').value,
+    methods:document.getElementById('mttext').value,
+    ts:Date.now()
+  }));
+  try{
+    const resp=await fetch('/api/checkout',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({returnUrl:location.origin+location.pathname})
+    });
+    const j=await resp.json();
+    if(j.url){location.href=j.url}
+    else{alert('Could not start checkout: '+(j.error||'unknown error'))}
+  }catch(e){alert('Checkout error: '+e.message)}
+}
+
+// Step 2: after returning from Stripe, verify payment server-side, then generate Excel.
+async function handlePaymentReturn(){
+  const params=new URLSearchParams(location.search);
+  const sid=params.get('session_id');
+  if(!sid)return;
+  try{
+    const resp=await fetch('/api/verify?session_id='+encodeURIComponent(sid));
+    const j=await resp.json();
+    if(j.paid){
+      const saved=JSON.parse(localStorage.getItem('pendingDownload')||'null');
+      if(saved && saved.table){
+        writeExcelFile(saved.table, saved.footnote, saved.methods);
+        localStorage.removeItem('pendingDownload');
+        const e=document.getElementById('engine');
+        e.className='ready';
+        document.getElementById('engineMsg').textContent='✓ Payment confirmed — your Excel download has started. Thank you!';
+      }else{
+        alert('Payment confirmed, but the table data was not found in this browser. Please regenerate and download again.');
+      }
+    }else{
+      alert('Payment was not completed.');
+    }
+  }catch(e){
+    alert('Could not verify payment: '+e.message);
+  }finally{
+    // clean the session_id from the URL
+    history.replaceState({},'',location.origin+location.pathname);
+  }
+}
+window.addEventListener('load',handlePaymentReturn);
+
+// block copy from preview (download is the paid path)
+(function(){
+  const pv=document.getElementById('preview');
+  ['copy','cut','contextmenu','dragstart','selectstart'].forEach(ev=>pv.addEventListener(ev,e=>e.preventDefault()));
+})();
+</script>
+</body>
+</html>

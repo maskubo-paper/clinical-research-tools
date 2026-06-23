@@ -1,0 +1,9 @@
+{
+  "name": "clinical-research-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered tools for clinical research (Table1 baseline characteristics generator with Stripe payment)",
+  "dependencies": {
+    "stripe": "^17.7.0"
+  }
+}
