@@ -67,6 +67,12 @@ table.prev tr.ind td:first-child{padding-left:28px;color:#555}
       <select id="lang" onchange="setLang(this.value)">
         <option value="en">English</option>
         <option value="ja">日本語</option>
+        <option value="zh">中文</option>
+        <option value="es">Español</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="ko">한국어</option>
+        <option value="pt">Português</option>
       </select>
     </div>
   </div>
@@ -100,10 +106,14 @@ table.prev tr.ind td:first-child{padding-left:28px;color:#555}
       <div class="gorder-row" id="gorder"></div>
     </div>
     <div class="opt-block">
+      <label class="hd" data-i18n="grpLabels">Group labels (rename)</label>
+      <div id="glabels" style="display:flex;flex-direction:column;gap:4px"></div>
+    </div>
+    <div class="opt-block">
       <label class="hd" data-i18n="stats">Statistics</label>
       <div class="radio-row">
-        <label><input type="radio" name="stat" value="pval" checked> <span data-i18n="pOnly">p-value</span></label>
-        <label><input type="radio" name="stat" value="smd"> SMD</label>
+        <label><input type="radio" name="stat" value="pval"> <span data-i18n="pOnly">p-value</span></label>
+        <label><input type="radio" name="stat" value="smd" checked> SMD</label>
         <label><input type="radio" name="stat" value="both"> <span data-i18n="both">Both</span></label>
       </div>
     </div>
@@ -120,7 +130,7 @@ table.prev tr.ind td:first-child{padding-left:28px;color:#555}
     <div class="opt-block">
       <label class="hd" data-i18n="missLbl">Missing values</label>
       <div class="radio-row">
-        <label><input type="checkbox" id="showMissing" checked> <span data-i18n="showMiss">Show Missing column</span></label>
+        <label><input type="checkbox" id="showMissing"> <span data-i18n="showMiss">Show Missing column</span></label>
       </div>
     </div>
     <div class="opt-block">
@@ -166,8 +176,15 @@ table.prev tr.ind td:first-child{padding-left:28px;color:#555}
     <div class="lbl"><span data-i18n="mtLbl">Methods draft (Statistical analysis)</span><span class="hint" data-i18n="mtHint">Copy &amp; paste into your manuscript. Edit as needed.</span></div>
     <textarea id="mttext" style="min-height:110px"></textarea>
   </div>
-  <div style="margin-top:16px;display:flex;gap:10px">
-    <button class="btn btn-green" onclick="startCheckout()" data-i18n="dlBtn">⬇ Download Excel (¥300)</button>
+  <div style="margin-top:16px">
+    <label class="hd" style="font-weight:600;font-size:13px;display:block;margin-bottom:6px" data-i18n="fmtLbl">Download format</label>
+    <div class="radio-row" style="margin-bottom:12px">
+      <label><input type="radio" name="fmt" value="xlsx" checked> Excel (.xlsx)</label>
+      <label><input type="radio" name="fmt" value="csv"> CSV (.csv)</label>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px">
+    <button class="btn btn-green" onclick="startCheckout()" data-i18n="dlBtn">⬇ Download (¥300)</button>
     <button class="btn btn-gray" onclick="document.getElementById('s3').classList.add('hidden')" data-i18n="editBtn">← Edit</button>
   </div>
 </div>
@@ -213,7 +230,7 @@ let rows=[], cols=[], cfg={};
 const I18N={
 en:{step1:'Step 1 — Upload Excel / CSV',dropHere:'Click or drag & drop your .xlsx / .csv file',firstRow:'First row must be column headers',
  step2:'Step 2 — Configure',groupVar:'Group variable',twoVals:'2 or more unique values',
- grpOrder:'Column order of groups',stats:'Statistics',pOnly:'p-value',both:'Both',contVar:'Continuous variables',
+ grpOrder:'Column order of groups',grpLabels:'Group labels (rename)',fmtLbl:'Download format',stats:'Statistics',pOnly:'p-value',both:'Both',contVar:'Continuous variables',
  optMed:'Median (IQR) — nonparametric',optMean:'Mean (SD) — parametric',
  contHint:'Median(IQR) → Mann-Whitney/Kruskal-Wallis; Mean(SD) → t-test/ANOVA',
  missLbl:'Missing values',showMiss:'Show Missing column',
@@ -227,7 +244,7 @@ en:{step1:'Step 1 — Upload Excel / CSV',dropHere:'Click or drag & drop your .x
  running:'Computing in R…',needTwo:g=>`"${g}" must have at least 2 unique values.`},
 ja:{step1:'ステップ1 — Excel / CSV をアップロード',dropHere:'クリックまたは .xlsx / .csv ファイルをドラッグ＆ドロップ',firstRow:'1行目は列名（ヘッダー）にしてください',
  step2:'ステップ2 — 設定',groupVar:'群分け変数',twoVals:'値が2種類以上の変数を選んでください',
- grpOrder:'群の表示順',stats:'検定統計量',pOnly:'p値',both:'両方',contVar:'連続変数の表示',
+ grpOrder:'群の表示順',grpLabels:'群ラベル（名称変更）',fmtLbl:'ダウンロード形式',stats:'検定統計量',pOnly:'p値',both:'両方',contVar:'連続変数の表示',
  optMed:'中央値（IQR）— ノンパラメトリック',optMean:'平均（SD）— パラメトリック',
  contHint:'中央値(IQR) → Mann-Whitney/Kruskal-Wallis；平均(SD) → t検定/ANOVA',
  missLbl:'欠測値',showMiss:'Missing列を表示',
@@ -238,7 +255,91 @@ ja:{step1:'ステップ1 — Excel / CSV をアップロード',dropHere:'クリ
  mtLbl:'Methodsドラフト（Statistical analysis）',mtHint:'論文にそのままコピペできます。必要に応じて編集してください。',
  dlBtn:'⬇ Excelでダウンロード',editBtn:'← 設定に戻る',
  loaded:(r,c)=>`読み込み完了：${r}行 × ${c}列`,noData:'データが見つかりません。',readErr:'読み込みエラー：',
- running:'Rで計算中…',needTwo:g=>`「${g}」の値は2種類以上必要です。`}
+ running:'Rで計算中…',needTwo:g=>`「${g}」の値は2種類以上必要です。`},
+zh:{step1:'步骤1 — 上传 Excel / CSV',dropHere:'点击或拖放您的 .xlsx / .csv 文件',firstRow:'第一行必须是列标题',
+ step2:'步骤2 — 配置',groupVar:'分组变量',twoVals:'需有2个及以上不同取值',
+ grpOrder:'分组列顺序',grpLabels:'分组标签（重命名）',fmtLbl:'下载格式',stats:'统计量',pOnly:'p值',both:'两者',contVar:'连续变量',
+ optMed:'中位数（IQR）— 非参数',optMean:'均值（SD）— 参数',
+ contHint:'中位数(IQR) → Mann-Whitney/Kruskal-Wallis；均值(SD) → t检验/ANOVA',
+ missLbl:'缺失值',showMiss:'显示 Missing 列',
+ decCont:'小数位数 — 连续变量',decPct:'小数位数 — (%)',decP:'小数位数 — p / SMD',
+ vars:'变量',varCol:'变量（可编辑）',typeCol:'类型',cont:'连续变量',cat:'分类变量',
+ genBtn:'用 R 生成 Table1 →',step3:'步骤3 — 预览与下载',
+ fnLbl:'脚注（缩写）',fnHint:'自动生成 — 下载前可编辑。',
+ mtLbl:'方法草稿（统计分析）',mtHint:'复制粘贴到您的论文中，按需编辑。',
+ dlBtn:'⬇ 下载',editBtn:'← 编辑',
+ loaded:(r,c)=>`已加载：${r} 行 × ${c} 列`,noData:'未找到数据。',readErr:'读取文件错误：',
+ running:'正在用 R 计算…',needTwo:g=>`"${g}" 至少需要2个不同取值。`},
+es:{step1:'Paso 1 — Subir Excel / CSV',dropHere:'Haga clic o arrastre su archivo .xlsx / .csv',firstRow:'La primera fila debe contener los encabezados',
+ step2:'Paso 2 — Configurar',groupVar:'Variable de grupo',twoVals:'2 o más valores únicos',
+ grpOrder:'Orden de columnas de grupos',grpLabels:'Etiquetas de grupo (renombrar)',fmtLbl:'Formato de descarga',stats:'Estadísticos',pOnly:'valor p',both:'Ambos',contVar:'Variables continuas',
+ optMed:'Mediana (IQR) — no paramétrico',optMean:'Media (DE) — paramétrico',
+ contHint:'Mediana(IQR) → Mann-Whitney/Kruskal-Wallis; Media(DE) → t-test/ANOVA',
+ missLbl:'Valores faltantes',showMiss:'Mostrar columna Missing',
+ decCont:'Decimales — continuas',decPct:'Decimales — (%)',decP:'Decimales — p / SMD',
+ vars:'Variables',varCol:'Variable (editable)',typeCol:'Tipo',cont:'Continua',cat:'Categórica',
+ genBtn:'Generar Table1 (en R) →',step3:'Paso 3 — Vista previa y descarga',
+ fnLbl:'Nota al pie (abreviaturas)',fnHint:'Generado automáticamente — edite antes de descargar.',
+ mtLbl:'Borrador de Métodos (Análisis estadístico)',mtHint:'Copie y pegue en su manuscrito. Edite según sea necesario.',
+ dlBtn:'⬇ Descargar',editBtn:'← Editar',
+ loaded:(r,c)=>`Cargado: ${r} filas × ${c} columnas`,noData:'No se encontraron datos.',readErr:'Error al leer el archivo: ',
+ running:'Calculando en R…',needTwo:g=>`"${g}" debe tener al menos 2 valores únicos.`},
+fr:{step1:'Étape 1 — Importer Excel / CSV',dropHere:'Cliquez ou glissez-déposez votre fichier .xlsx / .csv',firstRow:'La première ligne doit contenir les en-têtes',
+ step2:'Étape 2 — Configurer',groupVar:'Variable de groupe',twoVals:'2 valeurs uniques ou plus',
+ grpOrder:'Ordre des colonnes de groupes',grpLabels:'Étiquettes de groupe (renommer)',fmtLbl:'Format de téléchargement',stats:'Statistiques',pOnly:'valeur p',both:'Les deux',contVar:'Variables continues',
+ optMed:'Médiane (IQR) — non paramétrique',optMean:'Moyenne (ÉT) — paramétrique',
+ contHint:'Médiane(IQR) → Mann-Whitney/Kruskal-Wallis ; Moyenne(ÉT) → t-test/ANOVA',
+ missLbl:'Valeurs manquantes',showMiss:'Afficher la colonne Missing',
+ decCont:'Décimales — continues',decPct:'Décimales — (%)',decP:'Décimales — p / SMD',
+ vars:'Variables',varCol:'Variable (modifiable)',typeCol:'Type',cont:'Continue',cat:'Catégorielle',
+ genBtn:'Générer Table1 (avec R) →',step3:'Étape 3 — Aperçu et téléchargement',
+ fnLbl:'Note de bas de page (abréviations)',fnHint:'Généré automatiquement — modifiez avant de télécharger.',
+ mtLbl:'Brouillon Méthodes (Analyse statistique)',mtHint:'Copiez-collez dans votre manuscrit. Modifiez si nécessaire.',
+ dlBtn:'⬇ Télécharger',editBtn:'← Modifier',
+ loaded:(r,c)=>`Chargé : ${r} lignes × ${c} colonnes`,noData:'Aucune donnée trouvée.',readErr:'Erreur de lecture du fichier : ',
+ running:'Calcul avec R…',needTwo:g=>`« ${g} » doit avoir au moins 2 valeurs uniques.`},
+de:{step1:'Schritt 1 — Excel / CSV hochladen',dropHere:'Klicken oder ziehen Sie Ihre .xlsx / .csv-Datei',firstRow:'Die erste Zeile muss Spaltenüberschriften enthalten',
+ step2:'Schritt 2 — Konfigurieren',groupVar:'Gruppenvariable',twoVals:'2 oder mehr eindeutige Werte',
+ grpOrder:'Spaltenreihenfolge der Gruppen',grpLabels:'Gruppenbezeichnungen (umbenennen)',fmtLbl:'Download-Format',stats:'Statistik',pOnly:'p-Wert',both:'Beide',contVar:'Kontinuierliche Variablen',
+ optMed:'Median (IQR) — nichtparametrisch',optMean:'Mittelwert (SD) — parametrisch',
+ contHint:'Median(IQR) → Mann-Whitney/Kruskal-Wallis; Mittelwert(SD) → t-Test/ANOVA',
+ missLbl:'Fehlende Werte',showMiss:'Spalte Missing anzeigen',
+ decCont:'Dezimalstellen — kontinuierlich',decPct:'Dezimalstellen — (%)',decP:'Dezimalstellen — p / SMD',
+ vars:'Variablen',varCol:'Variable (bearbeitbar)',typeCol:'Typ',cont:'Kontinuierlich',cat:'Kategorial',
+ genBtn:'Table1 erstellen (in R) →',step3:'Schritt 3 — Vorschau & Download',
+ fnLbl:'Fußnote (Abkürzungen)',fnHint:'Automatisch erstellt — vor dem Download bearbeiten.',
+ mtLbl:'Methoden-Entwurf (Statistische Analyse)',mtHint:'In Ihr Manuskript kopieren. Nach Bedarf bearbeiten.',
+ dlBtn:'⬇ Herunterladen',editBtn:'← Bearbeiten',
+ loaded:(r,c)=>`Geladen: ${r} Zeilen × ${c} Spalten`,noData:'Keine Daten gefunden.',readErr:'Fehler beim Lesen der Datei: ',
+ running:'Berechnung in R…',needTwo:g=>`„${g}" muss mindestens 2 eindeutige Werte haben.`},
+ko:{step1:'1단계 — Excel / CSV 업로드',dropHere:'.xlsx / .csv 파일을 클릭하거나 끌어다 놓으세요',firstRow:'첫 번째 행은 열 머리글이어야 합니다',
+ step2:'2단계 — 설정',groupVar:'그룹 변수',twoVals:'2개 이상의 고유값 필요',
+ grpOrder:'그룹 열 순서',grpLabels:'그룹 라벨(이름 변경)',fmtLbl:'다운로드 형식',stats:'통계량',pOnly:'p값',both:'둘 다',contVar:'연속형 변수',
+ optMed:'중앙값(IQR) — 비모수',optMean:'평균(SD) — 모수',
+ contHint:'중앙값(IQR) → Mann-Whitney/Kruskal-Wallis; 평균(SD) → t검정/ANOVA',
+ missLbl:'결측값',showMiss:'Missing 열 표시',
+ decCont:'소수 자릿수 — 연속형',decPct:'소수 자릿수 — (%)',decP:'소수 자릿수 — p / SMD',
+ vars:'변수',varCol:'변수(편집 가능)',typeCol:'유형',cont:'연속형',cat:'범주형',
+ genBtn:'R로 Table1 생성 →',step3:'3단계 — 미리보기 및 다운로드',
+ fnLbl:'각주(약어)',fnHint:'자동 생성됨 — 다운로드 전에 편집하세요.',
+ mtLbl:'방법 초안(통계 분석)',mtHint:'원고에 복사하여 붙여넣으세요. 필요에 따라 편집하세요.',
+ dlBtn:'⬇ 다운로드',editBtn:'← 편집',
+ loaded:(r,c)=>`불러옴: ${r}행 × ${c}열`,noData:'데이터를 찾을 수 없습니다.',readErr:'파일 읽기 오류: ',
+ running:'R로 계산 중…',needTwo:g=>`"${g}"에는 2개 이상의 고유값이 필요합니다.`},
+pt:{step1:'Passo 1 — Enviar Excel / CSV',dropHere:'Clique ou arraste seu arquivo .xlsx / .csv',firstRow:'A primeira linha deve conter os cabeçalhos',
+ step2:'Passo 2 — Configurar',groupVar:'Variável de grupo',twoVals:'2 ou mais valores únicos',
+ grpOrder:'Ordem das colunas de grupos',grpLabels:'Rótulos de grupo (renomear)',fmtLbl:'Formato de download',stats:'Estatísticas',pOnly:'valor p',both:'Ambos',contVar:'Variáveis contínuas',
+ optMed:'Mediana (IQR) — não paramétrico',optMean:'Média (DP) — paramétrico',
+ contHint:'Mediana(IQR) → Mann-Whitney/Kruskal-Wallis; Média(DP) → t-test/ANOVA',
+ missLbl:'Valores ausentes',showMiss:'Mostrar coluna Missing',
+ decCont:'Decimais — contínuas',decPct:'Decimais — (%)',decP:'Decimais — p / SMD',
+ vars:'Variáveis',varCol:'Variável (editável)',typeCol:'Tipo',cont:'Contínua',cat:'Categórica',
+ genBtn:'Gerar Table1 (em R) →',step3:'Passo 3 — Visualizar e baixar',
+ fnLbl:'Nota de rodapé (abreviaturas)',fnHint:'Gerado automaticamente — edite antes de baixar.',
+ mtLbl:'Rascunho de Métodos (Análise estatística)',mtHint:'Copie e cole no seu manuscrito. Edite conforme necessário.',
+ dlBtn:'⬇ Baixar',editBtn:'← Editar',
+ loaded:(r,c)=>`Carregado: ${r} linhas × ${c} colunas`,noData:'Nenhum dado encontrado.',readErr:'Erro ao ler o arquivo: ',
+ running:'Calculando em R…',needTwo:g=>`"${g}" deve ter pelo menos 2 valores únicos.`}
 };
 let L=I18N.en;
 function setLang(lg){
@@ -317,10 +418,13 @@ function groupVals(){
   const gv=document.getElementById('gvar').value;
   return [...new Set(rows.map(r=>String(r[gv])).filter(v=>v!==''))].sort((a,b)=>isNaN(a-b)?a.localeCompare(b):a-b);
 }
+let groupLabelMap={}; // original group value -> display label
 function fillGroupOrder(){
   const uniq=groupVals();
   const box=document.getElementById('gorder');
-  box.innerHTML='';
+  const lbox=document.getElementById('glabels');
+  box.innerHTML=''; lbox.innerHTML='';
+  groupLabelMap={};
   if(uniq.length<2||uniq.length>8){
     box.innerHTML=`<span style="font-size:12px;color:#999">${uniq.length<2?'—':'(>8 groups: default order)'}</span>`;
     return;
@@ -337,7 +441,20 @@ function fillGroupOrder(){
     w.appendChild(s);
     box.appendChild(w);
   });
+  // rename inputs: one per original group value
+  uniq.forEach(v=>{
+    groupLabelMap[v]=v;
+    const row=document.createElement('label');
+    row.style.cssText='display:flex;align-items:center;gap:6px;font-size:13px';
+    row.innerHTML=`<span style="color:#999;min-width:48px">${esc(v)} →</span>`;
+    const inp=document.createElement('input');
+    inp.type='text'; inp.value=v; inp.style.minWidth='120px';
+    inp.addEventListener('input',()=>{groupLabelMap[v]=inp.value.trim()||v});
+    row.appendChild(inp);
+    lbox.appendChild(row);
+  });
 }
+function groupLabels(ord){return ord.map(v=>groupLabelMap[v]||v)}
 function groupOrder(){
   const uniq=groupVals();
   const sels=[...document.querySelectorAll('.gord')];
@@ -415,6 +532,7 @@ async function buildTable(){
     await g.bind('nonnormalVars',nonnormal);
     await g.bind('strataName',gv);
     await g.bind('strataLevels',ord);
+    await g.bind('strataLabels',groupLabels(ord));
     await g.bind('doTest',sm!=='smd');
     await g.bind('doSMD',sm!=='pval');
     await g.bind('showMissing',showMissing);
@@ -426,6 +544,7 @@ async function buildTable(){
       suppressMessages(library(tableone))
       varNames <- as.character(varNames); factorVars <- as.character(factorVars)
       nonnormalVars <- as.character(nonnormalVars); strataLevels <- as.character(strataLevels)
+      strataLabels <- as.character(strataLabels)
       df <- read.csv(text=csvtext, check.names=FALSE, stringsAsFactors=FALSE,
                      na.strings=c("NA","",NA), colClasses="character")
       # coerce continuous vars to numeric
@@ -434,6 +553,8 @@ async function buildTable(){
       for(v in factorVars) df[[v]] <- factor(df[[v]])
       df <- df[df[[strataName]] %in% strataLevels, , drop=FALSE]
       df[[strataName]] <- factor(df[[strataName]], levels=strataLevels)
+      # rename strata levels to user-provided display labels (becomes column headers)
+      if(length(strataLabels)==length(strataLevels)) levels(df[[strataName]]) <- strataLabels
       # auto-detect variables needing Fisher's exact (any expected cell < 5)
       exactVars <- character(0)
       for(v in factorVars){
@@ -479,19 +600,21 @@ function renderResult(out, opt){
     parts.shift();
   }
   const tsv=parts.map(l=>l.split('\t'));
-  const hdr=tsv[0];
-  const body=tsv.slice(1);
-  lastTable={hdr,body,opt,usedFisher};
+  // remove tableone's alignment padding: collapse whitespace runs and tidy parens
+  const clean=c=>String(c).replace(/\s+/g,' ').trim().replace(/\(\s+/g,'(').replace(/\s+\)/g,')');
+  const hdr=tsv[0].map(clean);
+  const rawBody=tsv.slice(1);
+  const indent=rawBody.map(r=>/^\s{2,}/.test(r[0]));        // level rows have leading spaces
+  const body=rawBody.map(r=>[clean(r[0]),...r.slice(1).map(clean)]);
+  lastTable={hdr,body,indent,opt,usedFisher};
 
   // preview
   let h='<table class="prev"><thead><tr>';
-  hdr.forEach((c,i)=>{h+=`<th>${esc(c)}</th>`});
+  hdr.forEach(c=>{h+=`<th>${esc(c)}</th>`});
   h+='</tr></thead><tbody>';
-  body.forEach(r=>{
-    // indented level rows: rowname starts with spaces
-    const indented=/^\s{2,}/.test(r[0]) || (r[0].startsWith('   '));
-    h+=`<tr class="${indented?'ind':''}">`;
-    r.forEach((c,i)=>{h+=`<td>${esc(c.trim())}</td>`});
+  body.forEach((r,ri)=>{
+    h+=`<tr class="${indent[ri]?'ind':''}">`;
+    r.forEach(c=>{h+=`<td>${esc(c)}</td>`});
     h+='</tr>';
   });
   h+='</tbody></table>';
@@ -541,27 +664,52 @@ function buildMethods(opt, usedFisher){
 }
 
 // ---------- download (paid) ----------
-// Build the Excel file from a saved table object (data never leaves the browser).
-function writeExcelFile(tbl, footnote, methods){
+// Build a rows-of-cells array from a saved table object (data never leaves the browser).
+function buildAOA(tbl, footnote, methods){
+  const ind=tbl.indent||[];
   const data=[tbl.hdr.slice()];
-  tbl.body.forEach(r=>data.push(r.map(c=>c)));
+  tbl.body.forEach((r,ri)=>{
+    const row=r.slice();
+    if(ind[ri])row[0]='    '+row[0]; // indent category levels
+    data.push(row);
+  });
   if(footnote && footnote.trim()){data.push([]);footnote.trim().split('\n').forEach(l=>data.push([l]))}
   if(methods && methods.trim()){data.push([]);methods.trim().split('\n').forEach(l=>data.push([l]))}
+  return data;
+}
+function writeExcelFile(tbl, footnote, methods){
+  const data=buildAOA(tbl,footnote,methods);
   const wb=XLSX.utils.book_new();
   const ws=XLSX.utils.aoa_to_sheet(data);
   ws['!cols']=[{wch:32},...tbl.hdr.slice(1).map(()=>({wch:16}))];
   XLSX.utils.book_append_sheet(wb,ws,'Table1');
   XLSX.writeFile(wb,'Table1.xlsx');
 }
+function writeCsvFile(tbl, footnote, methods){
+  const data=buildAOA(tbl,footnote,methods);
+  const csv=data.map(row=>row.map(csvCell).join(',')).join('\r\n');
+  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}); // BOM for Excel
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='Table1.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function deliverDownload(saved){
+  const fmt=saved.format==='csv'?'csv':'xlsx';
+  if(fmt==='csv')writeCsvFile(saved.table, saved.footnote, saved.methods);
+  else writeExcelFile(saved.table, saved.footnote, saved.methods);
+}
 
 // Step 1: user clicks Download → save table locally, open Stripe Checkout.
 async function startCheckout(){
   if(!lastTable){alert('Please generate the table first.');return}
+  const fmt=(document.querySelector('input[name="fmt"]:checked')||{}).value||'xlsx';
   // Persist the computed table in the browser only (NOT sent to any server).
   localStorage.setItem('pendingDownload', JSON.stringify({
     table:lastTable,
     footnote:document.getElementById('fntext').value,
     methods:document.getElementById('mttext').value,
+    format:fmt,
     ts:Date.now()
   }));
   try{
@@ -587,11 +735,11 @@ async function handlePaymentReturn(){
     if(j.paid){
       const saved=JSON.parse(localStorage.getItem('pendingDownload')||'null');
       if(saved && saved.table){
-        writeExcelFile(saved.table, saved.footnote, saved.methods);
+        deliverDownload(saved);
         localStorage.removeItem('pendingDownload');
         const e=document.getElementById('engine');
         e.className='ready';
-        document.getElementById('engineMsg').textContent='✓ Payment confirmed — your Excel download has started. Thank you!';
+        document.getElementById('engineMsg').textContent='✓ Payment confirmed — your download has started. Thank you!';
       }else{
         alert('Payment confirmed, but the table data was not found in this browser. Please regenerate and download again.');
       }
